@@ -9,8 +9,10 @@
 		"@sveltejs/vite-plugin-svelte": "^7.2.0",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/node": "^26.6.5",
+		"@types/pg": "^8.23.1",
 		"bits-ui": "^2.20.0",
 		"cn": "^0.3.0",
+		"drizzle-kit": "^0.31.11",
 		"shadcn-svelte": "^1.7.0",
 		"svelte": "^5.57.1",
 		"svelte-check": "^4.6.0",
@@ -28,9 +30,17 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"db:push": "drizzle-kit push",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
-	"type": "module"
+	"type": "module",
+	"dependencies": {
+		"better-auth": "^1.7.29",
+		"drizzle-orm": "^0.45.4",
+		"exceljs": "^4.4.0",
+		"hono": "^4.13.23",
+		"pg": "^8.23.1"
+	}
 }
