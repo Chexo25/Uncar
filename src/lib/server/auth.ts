@@ -4,6 +4,7 @@ import { db } from './db';
 import * as schema from './db/schema';
 import { gpxSubmissions } from './db/schema';
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { unlink, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { rebuildLaboratoryWorkbook } from './laboratory';
@@ -17,7 +18,7 @@ export const auth = betterAuth({
 	baseURL: process.env.BETTER_AUTH_URL,
 	advanced: {
 		database: {
-			generateId: 'uuid'
+			generateId: () => randomUUID()
 		}
 	},
 
@@ -32,7 +33,8 @@ export const auth = betterAuth({
 			consentGivenAt: {
 				type: 'date',
 				required: true,
-				input: true
+				input: false,
+				defaultValue: () => new Date()
 			}
 		},
 		deleteUser: {

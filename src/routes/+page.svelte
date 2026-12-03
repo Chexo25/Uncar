@@ -290,8 +290,7 @@
 					? await authClient.signUp.email({
 							name: authName,
 							email: authEmail,
-							password: authPassword,
-							consentGivenAt: new Date()
+							password: authPassword
 						})
 					: await authClient.signIn.email({
 							email: authEmail,
