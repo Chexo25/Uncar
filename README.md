@@ -18,7 +18,6 @@ browser ──> web (SvelteKit, adapter-node) ──/api/*──> api (Hono on B
 | `apps/api` | Hono API, Better Auth, Drizzle, analysis worker pool, exports (corrected GPX, GeoJSON, Excel workbook). |
 | `packages/shared` | Types, zod schemas and the pure `applyOperation` used by both apps. |
 | `data/gtfs` | GTFS data (`filbleu/` and `remi/`, only `stops.txt` and `shapes.txt` are read). Git LFS. |
-| `legacy/` | Previous single-app implementation, kept until the migration is merged. |
 
 Flow (stateless on the server until the user submits):
 
@@ -84,4 +83,4 @@ bun run --cwd apps/web check       # svelte-check
 
 API integration tests create a throwaway database on a PostgreSQL server. Start the dev database as above; the default connection is `postgres://uncar:uncar_dev_password@localhost:5432/postgres` (override with `TEST_DATABASE_URL`, an admin connection able to `CREATE DATABASE`).
 
-The analysis is protected by golden tests: `apps/api/test/fixtures/golden` holds the output of the original browser algorithm for synthetic traces (including a trace above 10 000 points, which exercises the sampling path). Regenerate fixtures and goldens from `legacy/` with `bun scripts/gen-fixtures.ts` and `bun scripts/gen-golden.ts` (only while `legacy/` exists).
+The analysis is protected by golden tests: `apps/api/test/fixtures/golden` holds the output of the original browser algorithm for synthetic traces (including a trace above 10 000 points, which exercises the sampling path). They were captured from the former single-app implementation (commit `84992cd`: `git show 84992cd:legacy/scripts/gen-golden.ts`). A change to the detection algorithm must update them deliberately.
