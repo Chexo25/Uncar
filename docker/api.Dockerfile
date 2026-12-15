@@ -18,6 +18,8 @@ COPY packages/shared ./packages/shared
 COPY apps/api/package.json apps/api/tsconfig.json ./apps/api/
 COPY apps/api/src ./apps/api/src
 WORKDIR /app/apps/api
+# Mount points owned by the unprivileged user: a fresh named volume inherits this ownership.
+RUN mkdir -p /data/gpx /data/gtfs && chown -R bun:bun /data
 USER bun
 EXPOSE 3001
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=5 \

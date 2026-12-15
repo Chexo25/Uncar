@@ -30,10 +30,6 @@
     "apps/web": {
       "name": "@uncar/web",
       "version": "0.0.1",
-      "dependencies": {
-        "@uncar/shared": "workspace:*",
-        "better-auth": "^1.7.29",
-      },
       "devDependencies": {
         "@fontsource-variable/inter": "^5.3.0",
         "@lucide/svelte": "^1.75.0",
@@ -42,6 +38,8 @@
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
         "@tailwindcss/vite": "^4.3.3",
         "@types/node": "^26.6.5",
+        "@uncar/shared": "workspace:*",
+        "better-auth": "^1.7.29",
         "bits-ui": "^2.20.0",
         "cn": "^0.3.0",
         "shadcn-svelte": "^1.7.0",

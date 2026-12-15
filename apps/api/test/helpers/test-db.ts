@@ -5,7 +5,7 @@ import { createDb, type Db } from '../../src/db/client';
 import { runMigrations } from '../../src/db/migrate';
 
 export const ADMIN_URL =
-	process.env.TEST_DATABASE_URL ?? 'postgres://uncar_user:uncar_dev_password@localhost:5432/postgres';
+	process.env.TEST_DATABASE_URL ?? 'postgres://uncar:uncar_dev_password@localhost:5432/postgres';
 
 export interface TestDb {
 	db: Db;
