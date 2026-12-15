@@ -13,7 +13,7 @@ export interface TestDb {
 	drop(): Promise<void>;
 }
 
-export async function createTestDb(): Promise<TestDb> {
+export async function createTestDb(options: { migrate?: boolean } = {}): Promise<TestDb> {
 	const name = `uncar_test_${crypto.randomUUID().replaceAll('-', '')}`;
 	const admin = new pg.Client({ connectionString: ADMIN_URL });
 	await admin.connect();
@@ -24,7 +24,7 @@ export async function createTestDb(): Promise<TestDb> {
 	url.pathname = `/${name}`;
 	const databaseUrl = url.toString();
 	const handle = createDb(databaseUrl);
-	await runMigrations(handle.db);
+	if (options.migrate !== false) await runMigrations(handle.db);
 
 	return {
 		db: handle.db,
