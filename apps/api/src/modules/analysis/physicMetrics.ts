@@ -1,0 +1,20 @@
+import type { GPSPoint } from '@uncar/shared';
+
+/**
+ * Calculates the bearing in degrees between two GPS points.
+ * @param pt1 The first GPS point.
+ * @param pt2 The second GPS point.
+ * @returns The bearing in degrees from the first point to the second point.
+ */
+export function calculateBearing(pt1: GPSPoint, pt2: GPSPoint): number {
+    const rad = Math.PI / 180;
+    const lat1 = pt1.lat * rad;
+    const lat2 = pt2.lat * rad;
+    const deltaLon = (pt2.lon - pt1.lon) * rad;
+
+    const y = Math.sin(deltaLon) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
+    const bearing = Math.atan2(y, x) / rad;
+
+    return (bearing + 360) % 360;
+}

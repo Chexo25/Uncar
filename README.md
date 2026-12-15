@@ -1,88 +1,86 @@
 # Uncar
 
-Application SvelteKit d'analyse de traces GPX et d'identification des modes de transport à partir des données GTFS Filbleu et Rémi.
+Research tool that detects the transport mode of GPX traces (walk, bike, bus/tram, train, car) using the Filbleu and Rémi GTFS data. Participants sign in, drop a GPX file, review and correct the detected segments, then submit the trip to the laboratory.
 
-## Fonctionnement
-
-1. La page principale charge une trace GPX et les fichiers GTFS présents dans `static/gtfs/`.
-2. Les parseurs préparent les points GPS, les arrêts et les tracés de transport.
-3. Un Web Worker calcule les métriques, rapproche la trace des données GTFS, classe les points et construit des segments.
-4. Les résultats sont affichés dans l'interface.
+## Architecture
 
 ```text
-Trace GPX ──> parseur GPX ──┐
-                            ├──> Web Worker ──> segments et statistiques ──> interface
-Fichiers GTFS ──> parseur ──┘
+browser ──> web (SvelteKit, adapter-node) ──/api/*──> api (Hono on Bun) ──> PostgreSQL
+                                                        │
+                                       worker threads: analysis + GTFS index
+                                                        │
+                                              volumes: gpx-storage, gtfs (read-only)
 ```
 
-## Structure principale
+| Path | Role |
+|---|---|
+| `apps/web` | UI only. Proxies `/api/*` to the API and overwrites `X-Forwarded-For` with the real client address. |
+| `apps/api` | Hono API, Better Auth, Drizzle, analysis worker pool, exports (corrected GPX, GeoJSON, Excel workbook). |
+| `packages/shared` | Types, zod schemas and the pure `applyOperation` used by both apps. |
+| `data/gtfs` | GTFS data (`filbleu/` and `remi/`, only `stops.txt` and `shapes.txt` are read). Git LFS. |
 
-```text
-src/
-├── routes/       # Pages et navigation SvelteKit
-├── lib/
-│   ├── algorithm/  # Métriques, classification et rapprochement GTFS
-│   ├── parsers/    # Lecture des données GPX et GTFS
-│   ├── workers/    # Traitement GPX en arrière-plan
-│   ├── components/ # Composants d'interface réutilisables
-│   └── types/      # Types TypeScript
-└── app.css
+Flow (stateless on the server until the user submits):
 
-static/
-└── gtfs/           # Données GTFS Filbleu et Rémi
-```
+1. `POST /api/analyses` receives the GPX and returns segment summaries. Nothing is stored.
+2. The browser edits segments locally (change mode, merge, delete, undo) and records the edit operations.
+3. `POST /api/submissions` receives the GPX again plus the operations. The server re-runs the analysis, replays the operations and stores the original GPX, a corrected GPX, a GeoJSON and the segments. Segments sent by a client are never trusted.
 
-## Démarrage local
+GTFS data and analysis code never reach the browser.
 
-1. Installer les dépendances :
+## Configuration
 
-   ```sh
-   bun install
-   ```
+Copy `.env.example` to `.env` and fill in the secrets (`POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, generated with `openssl rand -base64 32`). The API validates its configuration at start and exits with the list of invalid variables.
 
-2. Créer ou compléter `.env` à partir de `.env.example`. Renseigner notamment `DATABASE_URL`, `BETTER_AUTH_URL` (`http://localhost:5173`) et `UPLOAD_DIR` (par défaut `./storage/gpx`). Générer une valeur pour `BETTER_AUTH_SECRET` avec :
+| Variable | Purpose |
+|---|---|
+| `PUBLIC_URL` | Public URL of the web app (cookies, origin checks). |
+| `WEB_PORT` | Host port published by `web` (default 3000). The only published port. |
+| `GTFS_HOST_DIR` | Host directory mounted read-only as the GTFS data (default `./data/gtfs`). |
+| `ANALYSIS_WORKERS` | Analysis worker threads (default 2). |
 
-   ```sh
-   openssl rand -base64 32
-   ```
+### Memory
 
-   Ne pas remplacer un `.env` existant : conserver ses valeurs et compléter seulement celles qui manquent.
+Each analysis worker loads its own GTFS index. With the full Filbleu + Rémi dataset, one index costs about **700 MB of RSS** and loads in under a second. With the default of 2 workers, plan for roughly 1.5 GB for the API container, or lower `ANALYSIS_WORKERS`. Concurrency is bounded: at most `ANALYSIS_WORKERS` analyses run, 4 wait, further requests get `503` with `Retry-After`.
 
-3. Démarrer PostgreSQL :
+### Rate limits
 
-   ```sh
-   docker compose up -d postgres
-   ```
+All answer `429` with `Retry-After`. Defaults (override with `RATE_LIMIT_*` variables, see `apps/api/src/config/env.ts`): sign-in 5/min, sign-up 5/hour, delete account 3/hour (per IP); analyses 10/min and 100/day, submissions 20/hour, listing 60/min (per user); 300/min per IP on the whole API. State is in memory, per API process, and reset on restart. `X-Forwarded-For` is only trusted when `TRUST_PROXY=true` (set in compose, where only the web service can reach the API).
 
-4. Créer ou mettre à jour les tables à partir du schéma Drizzle :
-
-   ```sh
-   bun run db:push
-   ```
-
-5. Lancer l'application :
-
-   ```sh
-   bun run dev
-   ```
-
-   Ouvrir ensuite `http://localhost:5173`.
-
-## Commandes utiles
-
-- `bun run check` : vérifier les types et les composants Svelte.
-- `bun run build` : construire l'application.
-- `bun test test/laboratory.test.ts` : vérifier la génération des fichiers du laboratoire.
-- `bunx drizzle-kit studio` : ouvrir Drizzle Studio pour consulter la base PostgreSQL. Lancer cette commande dans un autre terminal après avoir configuré `.env` et démarré PostgreSQL.
-
-Les comptes peuvent déposer leurs fichiers GPX dans le laboratoire. Les fichiers sont stockés sous `UPLOAD_DIR` (par défaut `./storage/gpx`) et supprimés avec le compte. Le consentement RGPD est demandé à l'inscription. Better Auth génère des UUID pour les nouveaux identifiants ; ceux des comptes existants ne sont pas modifiés.
-
-Chaque dépôt conserve le GPX original et génère un GPX corrigé (une piste par segment) ainsi qu'un GeoJSON dans le dossier privé du participant. Le GPX corrigé est reconstruit à partir des points et horodatages analysés ; le GPX original reste conservé séparément. Le classeur partagé `laboratory/Deplacements_EMC2.xlsx` est régénéré sur le serveur à partir des dépôts, avec une ligne par segment et les 12 colonnes du modèle. Il n'est pas exposé au téléchargement des participants. Les dates et heures du classeur sont exprimées en heure locale `Europe/Paris`. La suppression d'un compte retire aussi ses fichiers et ses lignes du classeur.
-
-Après l'ajout ou la modification des colonnes de la table des dépôts, appliquer le schéma à la base locale avant de relancer l'application :
+## Run with Docker
 
 ```sh
-bun run db:push
+cp .env.example .env        # then fill in the secrets
+docker compose up --build -d
 ```
 
-Dans l'interface, « Annuler la dernière modification » restaure le mode, la fusion ou la suppression précédente. « Annuler le fichier » abandonne l'analyse courante et efface les résultats locaux sans envoyer le trajet.
+Services: `postgres` (named volume, no published port) -> `migrate` (one-shot, applies the Drizzle migrations) -> `api` (no published port, healthcheck on `/api/health`) -> `web` (published on `WEB_PORT`, proxies `/api`). Uploaded files live in the `gpx-storage` volume.
+
+`scripts/smoke.sh` starts a throwaway copy of the stack and checks it end to end (health, sign-up with and without consent, analysis, submission, authorization, published ports).
+
+There is no reverse proxy or TLS yet. When one is added in front of `web`, configure `XFF_DEPTH` / `ADDRESS_HEADER` for adapter-node so the real client address is still used.
+
+## Development
+
+```sh
+bun install
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres   # PostgreSQL on localhost:5432
+export DATABASE_URL=postgres://uncar:<POSTGRES_PASSWORD>@localhost:5432/uncar
+bun run --cwd apps/api db:migrate
+```
+
+Run the API with `bun run --cwd apps/api dev` (needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `UPLOAD_DIR`, `GTFS_DIR`) and the web app with `bun run --cwd apps/web dev` (`API_URL` defaults to `http://localhost:3001`).
+
+Create a migration after changing `apps/api/src/db/schema.ts`: `bun run --cwd apps/api db:generate`.
+
+## Tests
+
+Everything runs on the Bun test runner.
+
+```sh
+bun run test                       # all packages
+bun run --cwd apps/web check       # svelte-check
+```
+
+API integration tests create a throwaway database on a PostgreSQL server. Start the dev database as above; the default connection is `postgres://uncar:uncar_dev_password@localhost:5432/postgres` (override with `TEST_DATABASE_URL`, an admin connection able to `CREATE DATABASE`).
+
+The analysis is protected by golden tests: `apps/api/test/fixtures/golden` holds the output of the original browser algorithm for synthetic traces (including a trace above 10 000 points, which exercises the sampling path). They were captured from the former single-app implementation (commit `84992cd`: `git show 84992cd:legacy/scripts/gen-golden.ts`). A change to the detection algorithm must update them deliberately.

@@ -5,9 +5,8 @@ node_modules
 .vercel
 .netlify
 .wrangler
-/.svelte-kit
-/build
-storage/
+.svelte-kit
+build
 
 # OS
 .DS_Store
@@ -22,3 +21,7 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Data and runtime
+
+.superpowers/

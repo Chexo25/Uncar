@@ -1,0 +1,12 @@
+**/node_modules
+.git
+data
+storage
+docs
+legacy
+.superpowers
+**/.svelte-kit
+**/build
+.env
+.env.*
+!.env.example
