@@ -1,0 +1,10 @@
+{
+	"name": "@uncar/web",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "bun test --pass-with-no-tests",
+		"check": "echo ok"
+	}
+}
