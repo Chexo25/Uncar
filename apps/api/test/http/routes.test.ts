@@ -199,6 +199,36 @@ describe('GET /api/submissions', () => {
 	});
 });
 
+describe('account deletion', () => {
+	test('deleting the account removes its files and its rows, and keeps other users data', async () => {
+		const { app, signUp, uploadDir } = await setup();
+		const leaving = await signUp();
+		const staying = await signUp();
+		const submitted = await post(app, '/api/submissions', leaving.cookie, gpxForm({ operations: [] }));
+		const { submissionId } = await submitted.json();
+		await post(app, '/api/submissions', staying.cookie, gpxForm({ operations: [] }));
+		const [row] = await testDb.db.select().from(gpxSubmissions).where(eq(gpxSubmissions.id, submissionId));
+		expect(await readdir(path.join(uploadDir, row.userId))).toHaveLength(3);
+
+		const response = await app.request('/api/auth/delete-user', {
+			method: 'POST',
+			headers: {
+				'content-type': 'application/json',
+				origin: 'http://localhost:3000',
+				cookie: leaving.cookie,
+				'x-forwarded-for': freshIp()
+			},
+			body: JSON.stringify({ password: 'correct-horse-battery' })
+		});
+
+		expect(response.status).toBe(200);
+		expect(await readdir(uploadDir)).not.toContain(row.userId);
+		expect(await testDb.db.select().from(gpxSubmissions).where(eq(gpxSubmissions.userId, row.userId))).toHaveLength(0);
+		const list = await app.request('/api/submissions', { headers: { cookie: staying.cookie, 'x-forwarded-for': freshIp() } });
+		expect((await list.json()).submissions).toHaveLength(1);
+	});
+});
+
 describe('rate limiting and client IP', () => {
 	test('without TRUST_PROXY a spoofed X-Forwarded-For cannot dodge the global per-IP limit', async () => {
 		const { app } = await setup({ env: { TRUST_PROXY: 'false', RATE_LIMIT_GLOBAL_PER_MINUTE: '3' } });
