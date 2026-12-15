@@ -1,0 +1,3 @@
+stop_id,stop_name,stop_lat,stop_lon
+"REMI:SNCF:1","Gare de Tours",47.5,0.6
+"REMI:2","Mairie",47.7,0.9

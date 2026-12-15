@@ -16,10 +16,16 @@ function routeTypeToMode(routeType: number): GTFSMode {
     }
 }
 
-self.onmessage = (e: MessageEvent) => {
-    const { parsedPoints: rawPoints, gtfsStops, filbleuShapes, remiShapes } = e.data;
+export interface AnalyzeTraceInput {
+    parsedPoints: any[];
+    gtfsStops: GTFSStop[];
+    filbleuShapes: GTFSShape[];
+    remiShapes: GTFSShape[];
+}
 
-    try {
+export function analyzeTrace(input: AnalyzeTraceInput) {
+    const { parsedPoints: rawPoints, gtfsStops, filbleuShapes, remiShapes } = input;
+
         const parsedPoints = rawPoints.map((p: any) => ({
             ...p,
             time: p.time instanceof Date ? p.time : new Date(p.time)
@@ -92,13 +98,13 @@ self.onmessage = (e: MessageEvent) => {
             return mode === segment.mode ? segment : { ...segment, mode };
         });
 
-        self.postMessage({
-            success: true,
-            segments,
-            totalDistanceMeters,
-            durationSeconds,
-            maxSpeed
-        });
+    return { segments, totalDistanceMeters, durationSeconds, maxSpeed };
+}
+
+self.onmessage = (e: MessageEvent) => {
+    try {
+        const result = analyzeTrace(e.data);
+        self.postMessage({ success: true, ...result });
     } catch (err) {
         console.error('Erreur détaillée dans le Worker :', err);
         self.postMessage({ success: false, error: String(err) });

@@ -1,0 +1,3 @@
+stop_id,stop_name,stop_lat,stop_lon
+"FIL:1","Jean Jaures",47.4,0.7
+"FIL:2","Place Anatole France",47.400000,0.747777
